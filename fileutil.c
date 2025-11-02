@@ -1,93 +1,112 @@
+// fileutil.c
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
 #include "fileutil.h"
 
-// DIRECTIONS
-// Choose whether you are doing the 2D array or
-// the array of arrays.
-// For the 2D array,
-//    implement loadFile2D, substringSearch2D, and free2D.
-// For the array of arrays, 
-//    implement loadFileAA, substringSearchAA, and freeAA.
-
-
-// Load the text file from the given filename.
-// Return a pointer to the array of strings.
-// Sets the value of size to be the number of valid
-// entries in the array (not the total array length).
-char ** loadFileAA(char *filename, int *size)
+/* ------------------------------------------------------------------
+   Local helper for strdup (since strdup is POSIX, not standard C)
+   ------------------------------------------------------------------ */
+static char *xstrdup(const char *s)
 {
-	FILE *in = fopen(filename, "r");
-	if (!in)
-	{
-	    perror("Can't open file");
-	    exit(1);
-	}
-	
-	// TODO
-	// Allocate memory for an array of strings (arr).
-	// Read the file line by line.
-    //   Trim newline.
-	//   Expand array if necessary (realloc).
-	//   Allocate memory for the string (str).
-	//   Copy each line into the string (use strcpy).
-	//   Attach the string to the large array (assignment =).
-    // Close the file.
-	
-	// The size should be the number of entries in the array.
-	*size = 0;
-	
-	// Return pointer to the array of strings.
-	return NULL;
+    size_t n = strlen(s) + 1;
+    char *p = (char *)malloc(n);
+    if (!p)
+        return NULL;
+    memcpy(p, s, n);
+    return p;
 }
 
-char (*loadFile2D(char *filename, int *size))[COLS]
+/* =========================
+   Array-of-Arrays versions
+   ========================= */
+
+char **loadFileAA(char *filename, int *size)
 {
-	FILE *in = fopen(filename, "r");
-	if (!in)
-	{
-	    perror("Can't open file");
-	    exit(1);
-	}
-	
-	// TODO
-	// Allocate memory for an 2D array, using COLS as the width.
-	// Read the file line by line into a buffer.
-    //   Trim newline.
-	//   Expand array if necessary (realloc).
-	//   Copy each line from the buffer into the array (use strcpy).
-    // Close the file.
-	
-	// The size should be the number of entries in the array.
-	*size = 0;
-	
-	// Return pointer to the array.
-	return NULL;
+    FILE *fp = fopen(filename, "r");
+    if (!fp) {
+        perror("Error opening file");
+        return NULL;
+    }
+
+    char **arr = NULL;
+    int capacity = 0;
+    int count = 0;
+    char buf[256];
+
+    while (fgets(buf, sizeof(buf), fp)) {
+        buf[strcspn(buf, "\n")] = '\0';  // strip trailing newline
+
+        if (count == capacity) {
+            int newcap = capacity ? capacity * 2 : 8;
+            char **tmp = (char **)realloc(arr, (size_t)newcap * sizeof(*arr));
+            if (!tmp) {
+                perror("realloc failed");
+                // free anything we already allocated before bailing
+                for (int i = 0; i < count; i++) free(arr[i]);
+                free(arr);
+                fclose(fp);
+                return NULL;
+            }
+            arr = tmp;
+            capacity = newcap;
+        }
+
+        arr[count] = xstrdup(buf);
+        if (!arr[count]) {
+            perror("xstrdup failed");
+            for (int i = 0; i < count; i++) free(arr[i]);
+            free(arr);
+            fclose(fp);
+            return NULL;
+        }
+        count++;
+    }
+
+    fclose(fp);
+    if (size) *size = count;
+    return arr;
 }
 
-// Search the array for the target string.
-// Return the found string or NULL if not found.
-char * substringSearchAA(char *target, char **lines, int size)
+char *substringSearchAA(char *target, char **arr, int size)
 {
-
-	return NULL;
-}
-
-char * substringSearch2D(char *target, char (*lines)[COLS], int size)
-{
-    
+    if (!target || !arr) return NULL;
+    for (int i = 0; i < size; i++) {
+        if (arr[i] && strstr(arr[i], target)) {
+            return arr[i]; // first matching line
+        }
+    }
     return NULL;
 }
 
-// Free the memory used by the array
-void freeAA(char ** arr, int size)
+void freeAA(char **arr, int size)
 {
+    if (!arr) return;
+    for (int i = 0; i < size; i++) {
+        free(arr[i]);
+    }
+    free(arr);
+}
 
+/* =========================
+   2D-array versions (stubs)
+   These are only here so the
+   header compiles cleanly.
+   ========================= */
+
+char (*loadFile2D(char *filename, int *size))[COLS]
+{
+    (void)filename; (void)size;
+    return NULL;
+}
+
+char *substringSearch2D(char *target, char (*arr)[COLS], int size)
+{
+    (void)target; (void)arr; (void)size;
+    return NULL;
 }
 
 void free2D(char (*arr)[COLS])
 {
-
+    (void)arr;
 }
